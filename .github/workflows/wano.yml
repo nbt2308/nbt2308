@@ -24,9 +24,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Publish changed panels
         run: |
-          git add -- wano/stats.svg wano/night.svg
+          # Keep generated images off the protected source branch.
+          cp wano/stats.svg wano/night.svg "$RUNNER_TEMP/"
+          git restore --worktree -- wano/stats.svg wano/night.svg
+          if git ls-remote --exit-code --heads origin refs/heads/wano-live; then
+            git fetch --depth=1 origin refs/heads/wano-live
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan wano-live
+          fi
+          cp "$RUNNER_TEMP/stats.svg" "$RUNNER_TEMP/night.svg" .
+          git add -- stats.svg night.svg
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Refresh Wano contribution lights'
-          git push origin HEAD:main
+          git push origin HEAD:refs/heads/wano-live
