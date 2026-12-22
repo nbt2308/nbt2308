@@ -1,0 +1,32 @@
+name: Wano profile
+on:
+  schedule:
+    - cron: '17 17 * * *' # 00:17 in Viet Nam
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wano-profile
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Render the contribution calendar
+        run: node wano/refresh.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Publish changed panels
+        run: |
+          git add -- wano/stats.svg wano/night.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh Wano contribution lights'
+          git push origin HEAD:main
