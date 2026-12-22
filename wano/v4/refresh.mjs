@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve, join } from 'node:path'
+import { makeGif } from './motion.mjs'
 import { town } from './town.mjs'
 import { bounties } from './bounties.mjs'
 
@@ -60,7 +61,7 @@ ${metrics.map(([x,v,l])=>`<text x="${x}" y="64" font-size="${Math.min(40,Math.fl
 </g></svg>\n`
 }
 
-export function render({user,repos}) {
+export function render({user,repos},video) {
   const c = user.contributionsCollection
   const {weeks,totalContributions: total} = c.contributionCalendar
   const levels = ['NONE','FIRST_QUARTILE','SECOND_QUARTILE','THIRD_QUARTILE','FOURTH_QUARTILE']
@@ -94,14 +95,14 @@ export function render({user,repos}) {
   return {
     'log.svg':logPose(streak||yesterday,active,language),
     'bounties.svg':bounties(values),
-    'festival.svg':town(weeks,total)
+    'festival.svg':town(weeks,total,video)
   }
 }
 
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dest=resolve(process.argv[2]||'dist')
-  const files=render(await load())
   mkdirSync(dest,{recursive:true})
+  const files=render(await load(),(...args)=>makeGif(join(dest,'festival.gif'),...args))
   for(const [name,data] of Object.entries(files)){
     writeFileSync(join(dest,name),data)
     console.log(name,data.match(/<title>(.*?)<\/title>/)[1])

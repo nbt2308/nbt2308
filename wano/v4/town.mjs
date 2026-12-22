@@ -33,7 +33,7 @@ function chopper(u,air,bend,n){
  return '<g stroke-linejoin="round" stroke-linecap="round">'+body+'</g>'
 }
 
-export function town(weeks,total) {
+export function town(weeks,total,video) {
 const colors=['#293858','#e38429','#ffae33','#ffda55','#fff6ac']
 const days=weeks.flatMap(week=>{
   const slots=new Array(7).fill(null)
@@ -97,6 +97,8 @@ sizes.forEach((n,i)=>{const [c,y]=peaks[i+1];scene+=rooftile(c,y,n*W/width+7,i%3
 // The same peak coordinates drive the skyline and the landing points.
 const jumps=peaks.length-1, frames=28, duration=12, route=[]
 let poses='', keys='', sparks=''
+const still=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="803" height="426">${defs}<defs><image id="backdrop" width="803" height="345" xlink:href="data:image/jpeg;base64,${photo}"/></defs>${scene}</svg>`
+const sprites=[]
 for(let j=0;j<jumps;j++){
  const from=peaks[jumps-j], to=peaks[jumps-1-j]
  const h=34+Math.abs(from[1]-to[1])*.37
@@ -105,9 +107,15 @@ for(let j=0;j<jumps;j++){
    const x=from[0]+(to[0]-from[0])*v
    const y=from[1]+(to[1]-from[1])*v-4*h*v*(1-v)
    const pct=100*(j+u)/jumps
+   const bend=u<.14?sin(pi*(u+.04)/.18):u>.96?sin(pi*(u-.96)/.18):0
+   if(video){
+     // Limit the highest leaps under the counter so the hat clears the type.
+     const lift=from[0]<430 ? Math.min(h,(from[1]+to[1])/2-150) : h
+     const footY=y-1+4*(h-lift)*v*(1-v)
+     sprites.push(group(x,footY,.59,chopper(u,v,bend,j)))
+   }
    route.push(`${pct.toFixed(4)}%{transform:translate(${x.toFixed(1)}px,${(y-1).toFixed(1)}px)}`)
    if(j===0){
-     const bend=u<.14?sin(pi*(u+.04)/.18):u>.96?sin(pi*(u-.96)/.18):0
      const start=(100*u).toFixed(4), end=(100*(k+1)/frames).toFixed(4)
      keys+=`@keyframes pose${k}{0%{opacity:0}${start}%{opacity:1}${end}%{opacity:0}100%{opacity:0}}\n`
      poses+=`<g opacity="${k===0?1:0}" style="animation:pose${k} ${duration/jumps}s steps(1,end) infinite">${chopper(u,v,bend,j)}</g>\n`
@@ -119,10 +127,19 @@ for(let j=0;j<jumps;j++){
       const colour=k%2?'#ff9dc4':'#fff3cf'
       flowers+=group((k-2.5)*6,-6-(k%3+1)*6,.44,path('M-6 0Q0 -6 6 -2Q3 4 -6 0Z',colour),k*79)
     }
+    if(video) for(let k=0;k<10;k++){
+      const n=j*frames+k
+      sprites[n]=group(...from,.25+.09*k,'<g opacity="'+(1-k/10)+'">'+flowers+'</g>')+sprites[n]
+    }
     sparks+=group(...from,1,`<g opacity="0" style="animation:bloom 12s linear ${duration*j/jumps}s infinite">${flowers}</g>`)
  }
 }
 route.push('100%{transform:translate(-36px,222px)}')
+if(video){
+  // Start with Chopper in view, including in the first-frame preview.
+  const timeline=Array.from({length:240},(_,i)=>defs+sprites[(Math.round(i*sprites.length/240)+frames*5+13)%sprites.length])
+  video(still,timeline,W,H)
+}
 return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="803" height="426" viewBox="0 0 803 426">
 <title>Wano at night · ${total} contributions in the last year</title>
 ${defs}
